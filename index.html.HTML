@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Verb Master A2 - Versión Única Correcta</title>
+    <style>
+        :root { --gold: #d4af37; --bg: #020230; --correct: #28a745; --wrong: #dc3545; }
+        body { 
+            background: radial-gradient(circle, #05054d 0%, #000 100%); 
+            color: white; font-family: 'Arial Black', Gadget, sans-serif; 
+            display: flex; justify-content: center; align-items: center; 
+            height: 100vh; margin: 0; overflow: hidden; 
+        }
+        #game-box { 
+            background: rgba(0, 0, 0, 0.98); border: 4px solid var(--gold); 
+            padding: 30px; border-radius: 10px; width: 650px; height: 620px; 
+            position: relative; display: flex; flex-direction: column; 
+            box-shadow: 0 0 50px rgba(0, 0, 0, 1);
+        }
+        #timer { font-size: 3rem; color: var(--gold); font-weight: bold; text-align: center; height: 60px; }
+        .question-area { height: 90px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 1.8rem; margin-bottom: 10px; border-bottom: 2px solid var(--gold); text-transform: uppercase; }
+        .options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        button { 
+            background: #111; border: 2px solid #444; color: white; padding: 18px; 
+            cursor: pointer; border-radius: 5px; font-size: 1.2rem; text-align: left; 
+            padding-left: 30px; transition: none; text-transform: uppercase;
+        }
+        button:hover:not(:disabled) { background: #222; border-color: var(--gold); }
+        .correct { background: var(--correct) !important; border-color: white !important; }
+        .wrong { background: var(--wrong) !important; border-color: white !important; }
+        #explanation { margin-top: 15px; height: 110px; text-align: center; display: flex; align-items: center; justify-content: center; flex-direction: column; font-size: 1.2rem; border-top: 1px solid #333; }
+        .example-text { color: #00ff00; font-weight: bold; font-size: 1.3rem; text-transform: uppercase; margin-top: 5px; }
+        .btn-action { background: var(--gold); color: black; width: 100%; font-weight: bold; padding: 18px; border-radius: 5px; cursor: pointer; border: none; margin-top: auto; font-size: 1.2rem; text-transform: uppercase; }
+        .hidden { display: none; }
+        .summary-container { text-align: left; overflow-y: auto; height: 240px; background: #000; padding: 15px; border-radius: 5px; margin: 15px 0; border: 1px solid #444; font-family: sans-serif; }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <div id="start-screen">
+        <h1 style="color: var(--gold); text-align: center; font-size: 3rem; margin-top: 40px;">VERB MASTER</h1>
+        <p style="text-align: center; font-size: 1.4rem;">SOLO UNA RESPUESTA CORRECTA</p>
+        <button class="btn-action" onclick="startGame(true)" style="margin-top: 100px;">EMPEZAR JUEGO</button>
+    </div>
+
+    <div id="quiz-ui" class="hidden">
+        <div id="timer">20</div>
+        <div style="text-align: center; color: #aaa;">PREGUNTA <span id="q-num">1</span> DE 10</div>
+        <div class="question-area" id="q-text"></div>
+        <div class="options" id="opt-container"></div>
+        <div id="explanation"></div>
+        <button id="next-btn" class="btn-action hidden" onclick="nextQuestion()">SIGUIENTE</button>
+    </div>
+
+    <div id="end-screen" class="hidden">
+        <h2 id="end-title" style="text-align: center; color: var(--gold); font-size: 2rem;"></h2>
+        <div id="mistakes-ui" class="hidden">
+            <div class="summary-container" id="mistakes-list"></div>
+        </div>
+        <div id="perfect-score" class="hidden">
+            <p style="text-align: center; font-size: 2rem; color: var(--correct); margin: 50px 0;">¡PERFECTO! 10/10</p>
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: auto;">
+            <button class="btn-action" onclick="startGame(false)">REPETIR ESTOS</button>
+            <button class="btn-action" style="background:#fff" onclick="startGame(true)">VERBOS NUEVOS</button>
+        </div>
+    </div>
+</div>
+
+<audio id="snd-win" src="https://actions.google.com"></audio>
+<audio id="snd-lose" src="https://actions.google.com"></audio>
+
+<script>
+    // LISTA DE VERBOS CON DISTRACTORES FILTRADOS (SIN DUPLICADOS)
+    const verbData = [
+        { v: "BE (I/HE/SHE/IT)", p: "WAS", o: ["WAS", "WERE", "BEEN"], ex: "SHE WAS AT HOME." },
+        { v: "BE (YOU/WE/THEY)", p: "WERE", o: ["WERE", "WAS", "BEEN"], ex: "THEY WERE HAPPY." },
+        { v: "BECOME", p: "BECAME", o: ["BECAME", "BECOMED", "BECOME"], ex: "HE BECAME A DOCTOR." },
+        { v: "BEGIN", p: "BEGAN", o: ["BEGAN", "BEGUN", "BEGINNED"], ex: "IT BEGAN AT EIGHT." },
+        { v: "BITE", p: "BIT", o: ["BIT", "BITTEN", "BITED"], ex: "THE DOG BIT THE BALL." },
+        { v: "BLOW", p: "BLEW", o: ["BLEW", "BLOWN", "BLOWED"], ex: "HE BLEW THE CANDLES." },
+        { v: "BREAK", p: "BROKE", o: ["BROKE", "BROKEN", "BREAKED"], ex: "I BROKE MY PHONE." },
+        { v: "BRING", p: "BROUGHT", o: ["BROUGHT", "BRINGED", "BRUNG"], ex: "SHE BROUGHT PIZZA." },
+        { v: "BUILD", p: "BUILT", o: ["BUILT", "BUILDED", "BUILTEN"], ex: "THEY BUILT A HOUSE." },
+        { v: "BUY", p: "BOUGHT", o: ["BOUGHT", "BUYED", "BOUGHTEN"], ex: "I BOUGHT A CAR." },
+        { v: "CAN", p: "COULD", o: ["COULD", "CANED", "COULDEN"], ex: "I COULD SWIM." },
+        { v: "CATCH", p: "CAUGHT", o: ["CAUGHT", "CATCHED", "CAUGHTEN"], ex: "HE CAUGHT THE BUS." },
+        { v: "CHOOSE", p: "CHOSE", o: ["CHOSE", "CHOSEN", "CHOOSED"], ex: "I CHOSE THE RED ONE." },
+        { v: "COME", p: "CAME", o: ["CAME", "COME", "COMED"], ex: "THEY CAME TO THE PARTY." },
+        { v: "COST", p: "COST", o: ["COST", "COSTED", "COSTEN"], ex: "IT COST TEN EUROS." },
+        { v: "CUT", p: "CUT", o: ["CUT", "CUTTED", "CUTTEN"], ex: "SHE CUT THE CAKE." },
+        { v: "DO", p: "DID", o: ["DID", "DONE", "DOED"], ex: "I DID MY HOMEWORK." },
+        { v: "DRAW", p: "DREW", o: ["DREW", "DRAWN", "DRAWED"], ex: "HE DREW A PICTURE." },
+        { v: "DRINK", p: "DRANK", o: ["DRANK", "DRUNK", "DRINKED"], ex: "WE DRANK WATER." },
+        { v: "DRIVE", p: "DROVE", o: ["DROVE", "DRIVEN", "DRIVED"], ex: "HE DROVE TO THE BEACH." },
+        { v: "EAT", p: "ATE", o: ["ATE", "EATEN", "EATED"], ex: "I ATE AN APPLE." },
+        { v: "FALL", p: "FELL", o: ["FELL", "FALLEN", "FELED"], ex: "THE RAIN FELL ALL DAY." },
+        { v: "FEEL", p: "FELT", o: ["FELT", "FEELED", "FELTEN"], ex: "I FELT TIRED." },
+        { v: "FIGHT", p: "FOUGHT", o: ["FOUGHT", "FIGHTED", "FOUGHTEN"], ex: "THEY FOUGHT HARD." },
+        { v: "FIND", p: "FOUND", o: ["FOUND", "FINDED", "FOUNDEN"], ex: "I FOUND MY KEYS." },
+        { v: "FLY", p: "FLEW", o: ["FLEW", "FLOWN", "FLYED"], ex: "THE BIRD FLEW AWAY." },
+        { v: "FORGET", p: "FORGOT", o: ["FORGOT", "FORGOTTEN", "FORGETTED"], ex: "I FORGOT YOUR NAME." },
+        { v: "FORGIVE", p: "FORGAVE", o: ["FORGAVE", "FORGIVEN", "FORGAVED"], ex: "SHE FORGAVE HIM." },
+        { v: "FREEZE", p: "FROZE", o: ["FROZE", "FROZEN", "FREEZED"], ex: "THE WATER FROZE." },
+        { v: "GET", p: "GOT", o: ["GOT", "GOTTEN", "GETTED"], ex: "I GOT A MESSAGE." },
+        { v: "GIVE", p: "GAVE", o: ["GAVE", "GIVEN", "GAVED"], ex: "HE GAVE ME A GIFT." },
+        { v: "GO", p: "WENT", o: ["WENT", "GONE", "GOED"], ex: "THEY WENT TO LONDON." },
+        { v: "GROW", p: "GREW", o: ["GREW", "GROWN", "GROWED"], ex: "THE TREE GREW FAST." },
+        { v: "HANG", p: "HUNG", o: ["HUNG", "HANGED", "HANGEN"], ex: "I HUNG THE PICTURE." },
+        { v: "HAVE", p: "HAD", o: ["HAD", "HAVED", "HAS"], ex: "WE HAD A GOOD TIME." },
+        { v: "HIDE", p: "HID", o: ["HID", "HIDDEN", "HIDED"], ex: "HE HID BEHIND THE DOOR." },
+        { v: "HIT", p: "HIT", o: ["HIT", "HITTED", "HATTED"], ex: "THE BALL HIT THE WINDOW." },
+        { v: "HOLD", p: "HELD", o: ["HELD", "HOLDED", "HOLDEN"], ex: "SHE HELD MY HAND." },
+        { v: "HURT", p: "HURT", o: ["HURT", "HURTED", "HURTEN"], ex: "MY LEG HURT." },
+        { v: "KEEP", p: "KEPT", o: ["KEPT", "KEEPED", "KEPTEN"], ex: "I KEPT THE SECRET." },
+        { v: "KNOW", p: "KNEW", o: ["KNEW", "KNOWN", "KNOWED"], ex: "I KNEW THE ANSWER." },
+        { v: "LEAD", p: "LED", o: ["LED", "LEADED", "LEADEN"], ex: "HE LED THE TEAM." },
+        { v: "LEAVE", p: "LEFT", o: ["LEFT", "LEAVED", "LAVED"], ex: "THEY LEFT AT FIVE." },
+        { v: "LEND", p: "LENT", o: ["LENT", "LENDED", "LENTEN"], ex: "HE LENT ME HIS PEN." },
+        { v: "LET", p: "LET", o: ["LET", "LETTED", "LETTEN"], ex: "MOM LET ME GO OUT." },
+        { v: "LOSE", p: "LOST", o: ["LOST", "LOSED", "LOSS"], ex: "WE LOST THE GAME." },
+        { v: "MAKE", p: "MADE", o: ["MADE", "MAKED", "MADEN"], ex: "I MADE A CAKE." },
+        { v: "MEAN", p: "MEANT", o: ["MEANT", "MEANED", "MEANTEN"], ex: "THAT WORD MEANT NOTHING." },
+        { v: "MEET", p: "MET", o: ["MET", "MEETED", "METTEN"], ex: "WE MET AT THE STATION." },
+        { v: "PAY", p: "PAID", o: ["PAID", "PAYED", "PAYEN"], ex: "I PAID THE BILL." },
+        { v: "PUT", p: "PUT", o: ["PUT", "PUTED", "PUTTEN"], ex: "SHE PUT THE BOOK DOWN." },
+        { v: "READ", p: "READ", o: ["READ", "READED", "REDDED"], ex: "I READ THE PAPER." },
+        { v: "RIDE", p: "RODE", o: ["RODE", "RIDDEN", "RIDED"], ex: "HE RODE HIS BIKE." },
+        { v: "RING", p: "RANG", o: ["RANG", "RUNG", "RINGED"], ex: "THE PHONE RANG." },
+        { v: "RISE", p: "ROSE", o: ["ROSE", "RISEN", "RISED"], ex: "THE SUN ROSE AT SIX." },
+        { v: "RUN", p: "RAN", o: ["RAN", "RUN", "RUNNED"], ex: "SHE RAN FAST." },
+        { v: "SAY", p: "SAID", o: ["SAID", "SAYED", "SAIED"], ex: "HE SAID HELLO." },
+        { v: "SEE", p: "SAW", o: ["SAW", "SEEN", "SEED"], ex: "I SAW A MOVIE." },
+        { v: "SELL", p: "SOLD", o: ["SOLD", "SELLED", "SOLEN"], ex: "THEY SOLD THEIR HOUSE." },
+        { v: "SENT", p: "SENT", o: ["SENT", "SENDED", "SENDEN"], ex: "I SENT AN EMAIL." },
+        { v: "SET", p: "SET", o: ["SET", "SETTED", "SETTEN"], ex: "HE SET THE TABLE." },
+        { v: "SHOW", p: "SHOWED", o: ["SHOWED", "SHOWN", "SHOWEN"], ex: "HE SHOWED ME HIS ROOM." },
+        { v: "SHUT", p: "SHUT", o: ["SHUT", "SHUTTED", "SHUTTEN"], ex: "SHE SHUT THE DOOR." },
+        { v: "SING", p: "SANG", o: ["SANG", "SUNG", "SINGED"], ex: "THEY SANG A SONG." },
+        { v: "SINK", p: "SANK", o: ["SANK", "SUNK", "SINKED"], ex: "THE SHIP SANK." },
+        { v: "SIT", p: "SAT", o: ["SAT", "SITTED", "SITTEN"], ex: "I SAT ON THE CHAIR." },
+        { v: "SLEEP", p: "SLEPT", o: ["SLEPT", "SLEEPED", "SLEPEN"], ex: "I SLEPT ALL NIGHT." },
+        { v: "SPEAK", p: "SPOKE", o: ["SPOKE", "SPOKEN", "SPEAKED"], ex: "THEY SPOKE FRENCH." },
+        { v: "SPENT", p: "SPENT", o: ["SPENT", "SPENDED", "SPENTEN"], ex: "I SPENT MY MONEY." },
+        { v: "STEAL", p: "STOLE", o: ["STOLE", "STOLEN", "STEALED"], ex: "HE STOLE MY BIKE." },
+        { v: "SWIM", p: "SWAM", o: ["SWAM", "SWUM", "SWIMED"], ex: "WE SWAM IN THE SEA." },
+        { v: "TAKE", p: "TOOK", o: ["TOOK", "TAKEN", "TAKED"], ex: "HE TOOK A PHOTO." },
+        { v: "TEACH", p: "TAUGHT", o: ["TAUGHT", "TEACHED", "TOUGHT"], ex: "SHE TAUGHT ME ENGLISH." },
+        { v: "TELL", p: "TOLD", o: ["TOLD", "TELLED", "TOLEN"], ex: "I TOLD THE TRUTH." },
+        { v: "THINK", p: "THOUGHT", o: ["THOUGHT", "THINKED", "THAUGHT"], ex: "I THOUGHT YOU KNEW." },
+        { v: "THROW", p: "THREW", o: ["THREW", "THROWN", "THROWED"], ex: "HE THREW THE BALL." },
+        { v: "UNDERSTAND", p: "UNDERSTOOD", o: ["UNDERSTOOD", "UNDERSTOD", "UNDERSTANDED"], ex: "I UNDERSTOOD." },
+        { v: "WAKE", p: "WOKE", o: ["WOKE", "WOKEN", "WAKED"], ex: "I WOKE UP EARLY." },
+        { v: "WEAR", p: "WORE", o: ["WORE", "WORN", "WEARED"], ex: "SHE WORE A COAT." },
+        { v: "WIN", p: "WON", o: ["WON", "WINNED", "WAN"], ex: "OUR TEAM WON." },
+        { v: "WRITE", p: "WROTE", o: ["WROTE", "WRITTEN", "WRITED"], ex: "HE WROTE A LETTER." }
+    ];
+
+    let sessionPool = [];
+    let currentIdx = 0;
+    let score = 0;
+    let timerRef;
+    let mistakes = [];
+
+    const shuffle = (a) => a.sort(() => Math.random() - 0.5);
+
+    function startGame(isNew) {
+        if(isNew || sessionPool.length === 0) sessionPool = shuffle([...verbData]).slice(0, 10);
+        currentIdx = 0; score = 0; mistakes = [];
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('end-screen').classList.add('hidden');
+        document.getElementById('quiz-ui').classList.remove('hidden');
+        loadQ();
+    }
+
+    function loadQ() {
+        const data = sessionPool[currentIdx];
+        document.getElementById('q-num').innerText = currentIdx + 1;
+        document.getElementById('q-text').innerHTML = `PAST SIMPLE OF: <strong>${data.v}</strong>`;
+        document.getElementById('explanation').innerHTML = "";
+        document.getElementById('next-btn').classList.add('hidden');
+        const container = document.getElementById('opt-container');
+        container.innerHTML = "";
+        
+        // MOTOR DE OPCIONES: Filtra duplicados para que solo haya 1 correcta
+        let uniqueOpts = [...new Set(data.o)]; 
+        shuffle(uniqueOpts).forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.innerHTML = `<strong>${String.fromCharCode(65+i)}:</strong> ${opt}`;
+            btn.onclick = () => check(opt, data);
+            container.appendChild(btn);
+        });
+        startTimer(20);
+    }
+
+    function startTimer(s) {
+        let t = s; document.getElementById('timer').innerText = t;
+        clearInterval(timerRef);
+        timerRef = setInterval(() => { t--; document.getElementById('timer').innerText = t; if(t <= 0) { clearInterval(timerRef); check(null, sessionPool[currentIdx]); }}, 1000);
+    }
+
+    function check(sel, data) {
+        clearInterval(timerRef);
+        const btns = document.querySelectorAll('.options button');
+        const feed = document.getElementById('explanation');
+        if(sel === data.p) {
+            score++; document.getElementById('snd-win').play().catch(e=>{});
+            feed.innerHTML = `✔ CORRECT!<br><div class="example-text">${data.ex}</div>`;
+        } else {
+            document.getElementById('snd-lose').play().catch(e=>{});
+            feed.innerHTML = `<span style="color:var(--wrong)">WRONG! CORRECT: ${data.p}</span><br><div class="example-text">${data.ex}</div>`;
+            mistakes.push({v: data.v, p: data.p});
+        }
+        btns.forEach(b => {
+            b.disabled = true;
+            if(b.innerText.split(': ')[1] === data.p) b.classList.add('correct');
+            else if(sel && b.innerText.split(': ')[1] === sel) b.classList.add('wrong');
+        });
+        document.getElementById('next-btn').classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+        currentIdx++;
+        if(currentIdx < sessionPool.length) loadQ();
+        else showFinal();
+    }
+
+    function showFinal() {
+        document.getElementById('quiz-ui').classList.add('hidden');
+        document.getElementById('end-screen').classList.remove('hidden');
+        document.getElementById('end-title').innerText = `RESULTADO: ${score} / 10`;
+        const mUI = document.getElementById('mistakes-ui');
+        const pUI = document.getElementById('perfect-score');
+        if(mistakes.length > 0) {
+            mUI.classList.remove('hidden'); pUI.classList.add('hidden');
+            document.getElementById('mistakes-list').innerHTML = mistakes.map(m => `
+                <div style="margin-bottom:10px; border-bottom:1px solid #333; padding-bottom:5px; text-transform:uppercase;">
+                    <strong>${m.v}</strong> &rarr; <span style="color:var(--correct)">${m.p}</span>
+                </div>
+            `).join('');
+        } else { mUI.classList.add('hidden'); pUI.classList.remove('hidden'); }
+    }
+</script>
+</body>
+</html>
